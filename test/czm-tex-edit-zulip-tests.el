@@ -9,6 +9,10 @@
            '(("Price \\$5; $x$; $$y$$; f''; ``quoted''; unmatched ``."
               . "Price \\$5; $$x$$; $$y$$; f''; \"quoted\"; unmatched ``.")
              ("$x$$y$" . "$$x$$$$y$$")
+             ("``The derivative \\(f''(x)\\) is $y$ when \\(x > 0\\).''"
+              . "\"The derivative $$f''(x)$$ is $$y$$ when $$x > 0$$.\"")
+             ("Escaped \\\\(x\\\\) and \\(\\text{\\\\) $x$}\\)."
+              . "Escaped \\\\(x\\\\) and $$\\text{\\\\) $x$}$$.")
              ("``The derivative $f''$ exists.''"
               . "\"The derivative $$f''$$ exists.\"")
              ("``Display $$f''$$ and $``x''$ quoted.''"
@@ -16,7 +20,9 @@
              ("Before\n  \\begin{equation*}\n f''(x) = \\text{``yes''}\n \\end{equation*}\nAfter."
               . "Before\n```math\nf''(x) = \\text{``yes''}\n```\nAfter.")
              ("Before \\begin{equation*} x=1 \\end{equation*} after."
-              . "Before \n```math\nx=1\n```\n after.")))
+              . "Before \n```math\nx=1\n```\n after.")
+             ("Before\n\\[\n  \\text{``yes''}\\\\] + x\n\\]\nAfter $y$."
+              . "Before\n```math\n\\text{``yes''}\\\\] + x\n```\nAfter $$y$$.")))
     (with-temp-buffer
       (insert (car example))
       (goto-char 3)

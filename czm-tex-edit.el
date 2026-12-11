@@ -36,10 +36,10 @@
 ;;;###autoload
 (defun czm-tex-edit-copy-region-to-zulip (beg end)
   "Copy the region from BEG to END as Zulip math to the kill ring.
-Convert $...$ to $$...$$ and equation* environments to fenced math
-blocks.  Convert paired LaTeX double quotes in prose to ordinary
-double quotes, leaving quotes and primes within math, escaped dollars
-and existing double dollars alone.
+Convert $...$ and \\(...\\) to $$...$$.  Convert \\[...\\] and equation*
+to fenced math blocks.  Convert paired LaTeX double quotes in prose to
+ordinary double quotes, leaving quotes and primes within math, escaped
+dollars and existing double dollars alone.
 
 Leave the source buffer and point unchanged.  Select complete math
 expressions in ordinary prose; comments and verbatim text are not parsed."
@@ -50,17 +50,23 @@ expressions in ordinary prose; comments and verbatim text are not parsed."
      (with-temp-buffer
        (insert text)
        (goto-char (point-min))
-       (let (math quote-start)
+       (let ((tokens (concat (regexp-opt '("\\begin{equation*}" "\\["))
+                             "\\|\\\\.\\|\\$+\\|``\\|''"))
+             math quote-start)
          ;; Consume escaped characters together, so \$ is not a delimiter.
-         (while (re-search-forward
-                 "\\\\begin{equation\\*}\\|\\\\.\\|\\$+\\|``\\|''" nil t)
+         (while (re-search-forward tokens nil t)
            (let ((token (match-string 0))
                  (start (match-beginning 0)))
              (cond
-              ((and (not math) (equal token "\\begin{equation*}"))
-               (let ((body-start (point)))
-                 (unless (search-forward "\\end{equation*}" nil t)
-                   (user-error "Region contains an unclosed equation* environment"))
+              ((and (not math) (member token '("\\begin{equation*}" "\\[")))
+               (let ((body-start (point))
+                     (closer (if (equal token "\\[") "\\]" "\\end{equation*}")))
+                 (let ((ends (concat (regexp-quote closer) "\\|\\\\."))
+                       found)
+                   (while (and (not found) (re-search-forward ends nil t))
+                     (setq found (equal (match-string 0) closer)))
+                   (unless found
+                     (user-error "Region contains an unclosed %s display" token)))
                  (let ((body (string-trim
                               (buffer-substring-no-properties
                                body-start (match-beginning 0)))))
@@ -72,6 +78,13 @@ expressions in ordinary prose; comments and verbatim text are not parsed."
                    (unless (bolp) (insert "\n"))
                    (insert "```math\n" body "\n```")
                    (unless (eolp) (insert "\n")))))
+              ((equal math "\\(")
+               (when (equal token "\\)")
+                 (replace-match "$$" t t)
+                 (setq math nil)))
+              ((and (not math) (equal token "\\("))
+               (replace-match "$$" t t)
+               (setq math token))
               ((member token '("$" "$$"))
                (cond ((equal token "$") (replace-match "$$" t t))
                      ;; Close and reopen adjacent inline math expressions.
